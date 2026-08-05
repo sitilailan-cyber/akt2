@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menemukan Aturan Susunan Kursi</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Palette Terang */
+            --bg-color: #ffffff;
+            --surface-color: #f3f4f6;
+            --text-color: #1f2937;
+            --text-muted: #6b7280;
+            --primary-orange: #f97316; /* Kursi */
+            --primary-blue: #3b82f6; /* Panggung */
+            --success-green: #22c55e; /* Benar */
+            --error-red: #ef4444;
+            --border-color: #e5e7eb;
+            --shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            --radius: 12px;
+            --font-main: 'Poppins', sans-serif;
+        }
+
+        .dark {
+            /* Palette Gelap */
+            --bg-color: #111827;
+            --surface-color: #1f2937;
+            --text-color: #f9fafb;
+            --text-muted: #9ca3af;
+            --border-color: #374151;
+            --shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-main);
+        }
+
+        body {
+            background-color: #000; /* Outer background */
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            transition: background-color 0.3s;
+        }
+
+        /* Container 16:9 */
+        .app-container {
+            width: 100vw;
+            height: 56.25vw;
+            max-height: 100vh;
+            max-width: 177.78vh;
+            background-color: var(--bg-color);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        .topbar {
+            height: 60px;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--surface-color);
+            border-bottom: 1px solid var(--border-color);
+            z-index: 100;
+        }
+
+        .tools { display: flex; gap: 10px; }
+        .tool-btn {
+            background: none;
+            border: none;
+            color: var(--text-color);
+            font-size: 20px;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 8px;
+            transition: background 0.2s;
+        }
+        .tool-btn:hover { background: var(--border-color); }
+
+        .progress-container {
+            flex-grow: 1;
+            margin: 0 30px;
+            height: 10px;
+            background: var(--border-color);
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary-blue), var(--success-green));
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .screen {
+            flex-grow: 1;
+            display: none;
+            flex-direction: column;
+            padding: 30px;
+            overflow-y: auto;
+            position: relative;
+            animation: fadeIn 0.5s ease;
+        }
+        .screen.active { display: flex; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1, h2, h3 { color: var(--primary-blue); margin-bottom: 15px; }
+        p { margin-bottom: 15px; line-height: 1.6; }
+
+        .btn-primary {
+            background: var(--primary-blue);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: var(--radius);
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, background 0.2s;
+            align-self: center;
+            margin-top: 20px;
+        }
+        .btn-primary:hover { transform: translateY(-2px); background: #2563eb; }
+        
+        .btn-orange { background: var(--primary-orange); }
+        .btn-orange:hover { background: #ea580c; }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            height: 100%;
+        }
+
+        .panel {
+            background: var(--surface-color);
+            border-radius: var(--radius);
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            overflow-y: auto;
+        }
+
+        /* Image Viewer CSS */
+        .image-viewer {
+            width: 100%;
+            height: 300px;
+            overflow: hidden;
+            border-radius: var(--radius);
+            position: relative;
+            background: #000;
+            cursor: grab;
+        }
+        .image-viewer img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            transform-origin: center;
+            transition: transform 0.2s;
+        }
+        .viewer-controls {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            display: flex;
+            gap: 5px;
+        }
+        .viewer-controls button {
+            background: rgba(255,255,255,0.8);
+            border: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            color: #000;
+        }
+
+        /* Tables & Inputs */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+        th { background: var(--primary-blue); color: white; }
+        
+        input[type="number"], input[type="text"], textarea {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-color);
+            color: var(--text-color);
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        input:focus, textarea:focus { outline: none; border-color: var(--primary-blue); }
+        .input-correct { border-color: var(--success-green) !important; background: rgba(34, 197, 94, 0.1); }
+        .input-error { border-color: var(--error-red) !important; background: rgba(239, 68, 68, 0.1); }
+
+        .interactive-rows {
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+            gap: 5px;
+            margin-top: 20px;
+        }
+        .row-item {
+            height: 20px;
+            background: #d1d5db;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.3s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 12px;
+            color: transparent;
+        }
+        .row-item:hover, .row-item.highlighted {
+            background: var(--primary-orange);
+            color: white;
+        }
+
+        /* Simulator Styles */
+        .simulator-layout {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+            height: 100%;
+        }
+        .controls label { display: block; margin-top: 15px; font-size: 14px; font-weight: 600; }
+        .controls input[type="range"] { width: 100%; margin-top: 5px; }
+        
+        .sim-viz {
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+            gap: 4px;
+            padding: 20px;
+            background: var(--bg-color);
+            border-radius: var(--radius);
+            min-height: 200px;
+        }
+        .sim-seat {
+            width: 12px;
+            height: 12px;
+            background: var(--primary-orange);
+            border-radius: 50%;
+            display: inline-block;
+            margin: 0 2px;
+        }
+        .sim-stage {
+            width: 100px;
+            height: 40px;
+            background: var(--primary-blue);
+            border-radius: 0 0 50px 50px;
+            margin-bottom: 20px;
+            color: white;
+            text-align: center;
+            line-height: 40px;
+            font-size: 12px;
+        }
+
+        .chart-container {
+            width: 100%;
+            height: 200px;
+            margin-top: 20px;
+            background: var(--bg-color);
+            border-radius: var(--radius);
+            position: relative;
+        }
+
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+        .card {
+            background: var(--bg-color);
+            padding: 15px;
+            border-radius: var(--radius);
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow);
+        }
+        .card-actions { display: flex; gap: 10px; margin-top: 10px; }
+        .card-actions button {
+            flex: 1; padding: 5px; border-radius: 5px; border: 1px solid var(--border-color); background: var(--surface-color); cursor: pointer; color: var(--text-color);
+        }
+        .card-actions button:hover { background: var(--border-color); }
+
+        .generalization-step {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.8s ease;
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            margin: 15px 0;
+            color: var(--primary-blue);
+        }
+        .generalization-step.visible { opacity: 1; transform: translateY(0); }
+        .formula-box {
+            background: linear-gradient(135deg, var(--primary-orange), #f43f5e);
+            color: white;
+            padding: 20px;
+            border-radius: var(--radius);
+            font-size: 32px;
+            box-shadow: 0 10px 20px rgba(249, 115, 22, 0.4);
+        }
+
+        /* Notification Box */
+        .msg-box {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--surface-color);
+            color: var(--text-color);
+            padding: 15px 25px;
+            border-radius: 30px;
+            box-shadow: var(--shadow);
+            border-left: 5px solid var(--primary-blue);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 1000;
+        }
+        .msg-box.show { transform: translateX(-50%) translateY(0); }
+
+        /* Print Media */
+        @media print {
+            .topbar, .btn-primary, .tools, .viewer-controls { display: none !important; }
+            .app-container { height: auto; max-height: none; overflow: visible; box-shadow: none; }
+            .screen { overflow: visible; page-break-after: always; display: block !important; }
+            body { background: white; color: black; }
+        }
+
+        /* Tabs */
+        .tabs { display: flex; gap: 5px; margin-bottom: 15px; }
+        .tab { 
+            padding: 8px 16px; border: none; background: var(--border-color); 
+            border-radius: 20px; cursor: pointer; color: var(--text-color); transition: 0.3s;
+        }
+        .tab.active { background: var(--primary-orange); color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s; }
+    </style>
+</head>
+<body>
+
+    <div class="app-container" id="app">
+        <!-- Topbar -->
+        <div class="topbar">
+            <div style="font-weight:bold; color: var(--primary-blue);">Eksplorasi Pola</div>
+            <div class="progress-container">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <div class="tools">
+                <button class="tool-btn" onclick="toggleHint()" title="Petunjuk">💡</button>
+                <button class="tool-btn" onclick="toggleAudio()" id="btnAudio" title="Suara ON/OFF">🔊</button>
+                <button class="tool-btn" onclick="toggleTheme()" title="Mode Gelap/Terang">🌓</button>
+                <button class="tool-btn" onclick="toggleFullscreen()" title="Layar Penuh">🔲</button>
+                <button class="tool-btn" onclick="resetApp()" title="Ulangi">🔄</button>
+            </div>
+        </div>
+
+        <!-- SCREEN 0: Pembuaka -->
+        <div class="screen active" id="screen-0">
+            <div class="grid-2">
+                <div class="panel" style="display:flex; justify-content:center; align-items:center; background:#000; border-radius:var(--radius); overflow:hidden;">
+                    <img src="https://raw.githubusercontent.com/sitilailan-cyber/tribun1/8e55f1e34a7639d466a45d1481ad2cb395b4aa9a/Screenshot%202026-08-03%20111250.png" alt="Gedung Pertunjukan" style="width:100%; height:100%; object-fit:cover; opacity:0.8;">
+                </div>
+                <div style="display:flex; flex-direction:column; justify-content:center;">
+                    <h1 style="font-size: 32px; color: var(--primary-orange);">Menemukan Pola Susunan Kursi</h1>
+                    <p style="font-size: 18px;">Sebuah gedung pertunjukan memiliki kursi yang disusun bertingkat mengelilingi panggung. Baris pertama memiliki jumlah kursi paling sedikit, sedangkan setiap baris berikutnya memiliki kursi lebih banyak.</p>
+                    <div style="background: var(--surface-color); padding: 20px; border-radius: var(--radius); border-left: 5px solid var(--primary-orange);">
+                        <strong>Pertanyaan Besar:</strong><br>
+                        Bagaimana kita mengetahui banyak kursi pada baris ke-100 tanpa harus menghitungnya satu per satu?
+                    </div>
+                    <button class="btn-primary btn-orange" onclick="nextScreen()">MULAI INVESTIGASI</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCREEN 1: TAHAP 1 - MEMAHAMI -->
+        <div class="screen" id="screen-1">
+            <h2>Tahap 1: Observasi</h2>
+            <div class="grid-2">
+                <div class="panel">
+                    <div class="image-viewer" id="imgView1">
+                        <img src="https://raw.githubusercontent.com/sitilailan-cyber/tribun1/8e55f1e34a7639d466a45d1481ad2cb395b4aa9a/Screenshot%202026-08-03%20111250.png" id="img1" style="transform: scale(1);">
+                        <div class="viewer-controls">
+                            <button onclick="zoomImg('img1', 0.2)">+</button>
+                            <button onclick="zoomImg('img1', -0.2)">-</button>
+                        </div>
+                    </div>
+                    <p style="text-align:center; font-size:12px; margin-top:10px; color:var(--text-muted);">Klik representasi baris di bawah ini untuk menghitung.</p>
+                    <div class="interactive-rows" id="intRows1">
+                        <!-- Digenerate via JS -->
+                    </div>
+                </div>
+                <div class="panel">
+                    <h3>Tabel Pengamatan</h3>
+                    <p>Hitung jumlah kursi pada 4 baris pertama (Gunakan ilustrasi untuk membantu).</p>
+                    <table>
+                        <tr><th>Baris</th><th>Banyak Kursi</th><th>Status</th></tr>
+                        <tr><td>1</td><td><input type="number" id="s1_r1" oninput="checkInput(this, 9)"></td><td id="st_r1"></td></tr>
+                        <tr><td>2</td><td><input type="number" id="s1_r2" oninput="checkInput(this, 11)"></td><td id="st_r2"></td></tr>
+                        <tr><td>3</td><td><input type="number" id="s1_r3" oninput="checkInput(this, 13)"></td><td id="st_r3"></td></tr>
+                        <tr><td>4</td><td><input type="number" id="s1_r4" oninput="checkInput(this, 15)"></td><td id="st_r4"></td></tr>
+                    </table>
+
+                    <div id="q_guide" style="display:none; margin-top:20px; animation: fadeIn 0.5s;">
+                        <h3>Pertanyaan Penuntun</h3>
+                        <p>Apa yang berubah setiap baris?</p>
+                        <select id="s1_q1" onchange="checkSelect(this)" style="width:100%; padding:10px; border-radius:8px; margin-bottom:15px; border:2px solid var(--border-color);">
+                            <option value="">Pilih jawaban...</option>
+                            <option value="bertambah">Jumlah kursi bertambah</option>
+                            <option value="tetap">Jumlah kursi tetap</option>
+                            <option value="berkurang">Jumlah kursi berkurang</option>
+                            <option value="tidak_ada">Tidak memiliki pola</option>
+                        </select>
+                        <div id="q_guide_2" style="display:none;">
+                            <p>Menurutmu apa yang tetap (tidak berubah)?</p>
+                            <textarea id="s1_q2" rows="2" placeholder="Tuliskan jawabanmu..."></textarea>
+                            <p style="margin-top:10px;">Bagaimana menentukan jumlah kursi pada baris berikutnya?</p>
+                            <textarea id="s1_q3" rows="2" placeholder="Tuliskan jawabanmu..."></textarea>
+                            
+                            <div style="margin-top: 30px; display: flex; justify-content: stretch;">
+                                <button class="btn-primary" style="width: 100%; margin-top: 0;" onclick="nextScreen()">Lanjut ke Tantangan</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCREEN 2: TAHAP 2 - MENGAPLIKASI -->
+        <div class="screen" id="screen-2">
+            <h2>Tahap 2: Menerapkan Strategi</h2>
+            <p><strong>Berapa kursi pada baris ke-<span id="rand_t1">12</span>, ke-<span id="rand_t2">22</span>, dan ke-100?</strong> <i>(Tanpa menggunakan rumus hafalan)</i></p>
+            
+            <div class="panel" style="height: 100%; display:flex; flex-direction:column;">
+                <div class="tabs">
+                    <button class="tab active" onclick="switchTab(1)">Menggambar</button>
+                    <button class="tab" onclick="switchTab(2)">Membuat Tabel</button>
+                    <button class="tab" onclick="switchTab(3)">Membuat Aturan</button>
+                </div>
+                
+                <!-- Tab 1: Simulator Visual -->
+                <div id="tab-1" class="tab-content active" style="flex-grow:1;">
+                    <div class="simulator-layout">
+                        <div class="controls" style="background:var(--bg-color); padding:15px; border-radius:var(--radius); border:1px solid var(--border-color);">
+                            <h3 style="font-size:16px;">Simulator Pembangunan</h3>
+                            <label>Jumlah Kursi Baris 1: <span id="lbl_start">9</span></label>
+                            <input type="range" id="sim_start" min="5" max="20" value="9" oninput="updateSimulator()">
+                            
+                            <label>Pertambahan per baris: <span id="lbl_diff">2</span></label>
+                            <input type="range" id="sim_diff" min="1" max="10" value="2" oninput="updateSimulator()">
+                            
+                            <label>Tampilkan hingga Baris: <span id="lbl_row">5</span></label>
+                            <input type="range" id="sim_row" min="1" max="20" value="5" oninput="updateSimulator()">
+                            
+                            <p style="font-size:12px; color:var(--text-muted); margin-top:15px;">Total Kursi Baris Terakhir: <strong id="sim_total" style="color:var(--primary-orange); font-size:16px;">26</strong></p>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:10px;">
+                            <div class="sim-viz" id="sim_canvas">
+                                <!-- Generated by JS -->
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="chartCanvas" style="width:100%; height:100%;"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Tabel -->
+                <div id="tab-2" class="tab-content">
+                    <p>Melihat pola menggunakan tabel. Angka akan otomatis terisi berdasarkan penambahan berulang.</p>
+                    <div style="max-height:300px; overflow-y:auto; border:1px solid var(--border-color); border-radius:var(--radius);">
+                        <table id="autoTable">
+                            <!-- Generated via JS -->
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Tab 3: Membuat Aturan -->
+                <div id="tab-3" class="tab-content">
+                    <p>Tuliskan aturan yang kamu temukan menggunakan kata-katamu sendiri.</p>
+                    <div style="background:var(--bg-color); padding:20px; border-radius:var(--radius); border:1px solid var(--border-color);">
+                        <p><strong>Contoh Aturan (Jika baris 1=5, beda=2):</strong> Mulai dari 5, lalu tambah 2 secara berulang untuk setiap baris baru.</p>
+                        <textarea id="s2_aturan" rows="4" placeholder="Tuliskan aturan untuk susunan kursi pada tantangan ini..." style="margin-top:15px;"></textarea>
+                    </div>
+                </div>
+                
+                <button class="btn-primary" onclick="nextScreen()">Lanjut ke Kasus Nyata</button>
+            </div>
+        </div>
+
+        <!-- SCREEN 3: TAHAP 3 - INVESTIGASI LANJUTAN -->
+        <div class="screen" id="screen-3">
+            <h2>Tahap 3: Investigasi Lanjutan (Pasca Renovasi)</h2>
+            <div class="grid-2">
+                <div class="panel">
+                    <div class="image-viewer" id="imgView2">
+                        <img src="https://raw.githubusercontent.com/sitilailan-cyber/tribunawal/f5dbd314e359324bba3fea5e2977ac999c359ad4/Screenshot%202026-08-03%20113054.png" id="img2" style="transform: scale(1);">
+                        <div class="viewer-controls">
+                            <button onclick="zoomImg('img2', 0.2)">+</button>
+                            <button onclick="zoomImg('img2', -0.2)">-</button>
+                        </div>
+                    </div>
+                    <p style="font-size:14px; margin-top:10px;">Gedung direnovasi untuk menambahkan jalur jalan (aisle). Amati perubahannya.</p>
+                    <table style="margin-top:15px;">
+                        <tr><th>Baris</th><th>Sebelum (K)</th><th>Sesudah (K)</th></tr>
+                        <tr><td>1</td><td>9</td><td><input type="number" id="s3_r1" oninput="checkInput(this, 8)"></td></tr>
+                        <tr><td>2</td><td>11</td><td><input type="number" id="s3_r2" oninput="checkInput(this, 10)"></td></tr>
+                        <tr><td>3</td><td>13</td><td><input type="number" id="s3_r3" oninput="checkInput(this, 12)"></td></tr>
+                    </table>
+                </div>
+                <div class="panel" id="s3_questions" style="display:none; animation:fadeIn 0.5s;">
+                    <h3>Analisis Perubahan</h3>
+                    <div id="sq_1">
+                        <p>Mengapa jumlah kursi berubah?</p>
+                        <textarea rows="2" id="s3_q1"></textarea>
+                        <button class="btn-primary" style="padding:5px 15px; font-size:12px;" onclick="showNextQ('sq_2')">Lanjut</button>
+                    </div>
+                    <div id="sq_2" style="display:none; margin-top:15px;">
+                        <p>Apakah semua baris berkurang dengan jumlah yang sama?</p>
+                        <textarea rows="2" id="s3_q2"></textarea>
+                        <button class="btn-primary" style="padding:5px 15px; font-size:12px;" onclick="showNextQ('sq_3')">Lanjut</button>
+                    </div>
+                    <div id="sq_3" style="display:none; margin-top:15px;">
+                        <p>Bagaimana hubungan aturan sebelum renovasi dengan sesudah renovasi?</p>
+                        <textarea rows="3" id="s3_q3" placeholder="Misal: Aturan baru adalah aturan lama dikurangi..."></textarea>
+                        <button class="btn-primary" style="margin-top:15px;" onclick="generateMyCard(); nextScreen()">Selesai Analisis</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCREEN 4: TAHAP 4 - GALLERY WALK -->
+        <div class="screen" id="screen-4">
+            <h2>Tahap 4: Gallery Walk</h2>
+            <p>Lihat strategi yang digunakan kelompok lain. Berikan tanggapanmu.</p>
+            <div class="gallery-grid" id="galleryGrid">
+                <!-- Data Simulasi Kelompok -->
+                <div class="card">
+                    <h4 style="color:var(--primary-orange);">Kelompok Alpha</h4>
+                    <p style="font-size:12px; color:var(--text-muted);">Strategi: Menggambar</p>
+                    <p style="font-size:14px; margin:10px 0;">"Kami menggambar sampai baris ke-20. Lumayan lama, tapi kami yakin hasilnya benar karena terlihat langsung."</p>
+                    <div class="card-actions">
+                        <button onclick="vote(this)">👍 Setuju <span class="vc">0</span></button>
+                        <button onclick="vote(this)">💡 Ide <span class="vc">0</span></button>
+                    </div>
+                </div>
+                <div class="card">
+                    <h4 style="color:var(--primary-orange);">Kelompok Beta</h4>
+                    <p style="font-size:12px; color:var(--text-muted);">Strategi: Membuat Tabel</p>
+                    <p style="font-size:14px; margin:10px 0;">"Kami membuat tabel panjang dengan selalu menambahkan +4. Lebih cepat daripada menggambar."</p>
+                    <div class="card-actions">
+                        <button onclick="vote(this)">👍 Setuju <span class="vc">3</span></button>
+                        <button onclick="vote(this)">💡 Ide <span class="vc">1</span></button>
+                    </div>
+                </div>
+                <!-- Kartu User akan dimasukkan via JS disini -->
+            </div>
+            <button class="btn-primary" onclick="nextScreen()">Lanjut ke Refleksi</button>
+        </div>
+
+        <!-- SCREEN 5: TAHAP 5 - REFLEKSI & GENERALISASI -->
+        <div class="screen" id="screen-5">
+            <div id="refleksi_area">
+                <h2>Tahap 5: Refleksi</h2>
+                <div class="panel">
+                    <p>Dari semua strategi tadi, mana yang paling efisien untuk mencari kursi di baris ke-100?</p>
+                    <select id="s5_efisien" style="width:100%; padding:10px; border-radius:8px; margin-bottom:15px; border:2px solid var(--border-color);">
+                        <option value="">Pilih...</option>
+                        <option value="gambar">Menggambar</option>
+                        <option value="hitung">Menghitung satu-satu</option>
+                        <option value="tabel">Membuat Tabel</option>
+                        <option value="aturan">Membuat Aturan Pola</option>
+                    </select>
+                    <p>Mengapa strategi tersebut lebih efisien?</p>
+                    <textarea rows="2" id="s5_alasan"></textarea>
+                    
+                    <p style="margin-top:15px;">Bagaimana jika pertambahannya tidak tetap (misal baris 1 tambah 2, baris 2 tambah 5)?</p>
+                    <textarea rows="2" id="s5_syarat"></textarea>
+
+                    <button class="btn-primary" onclick="startGeneralization()">Lihat Kesimpulan Matematika</button>
+                </div>
+            </div>
+
+            <div id="generalisasi_area" style="display:none; padding: 20px; align-items:center; flex-direction:column;">
+                <h2 style="text-align:center; color:var(--success-green);">Selamat! 🎉</h2>
+                <p style="text-align:center;">Kamu telah berhasil menemukan sendiri pola matematika secara natural.</p>
+                
+                <div style="width:100%; max-width:600px; background:var(--surface-color); padding:30px; border-radius:var(--radius); box-shadow:var(--shadow); margin-top:20px;">
+                    <div class="generalization-step" id="g_step1">
+                        Menemukan <strong>Nomor Baris</strong> & <strong>Selisih Tetap</strong>
+                    </div>
+                    <div class="generalization-step" id="g_step2">
+                        ↓<br>Membentuk <strong>Aturan Logis</strong>
+                    </div>
+                    <div class="generalization-step" id="g_step3">
+                        ↓<br>Dalam Matematika, pola dengan selisih tetap disebut<br>
+                        <strong style="color:var(--primary-orange); font-size:32px;">Barisan Aritmatika</strong>
+                    </div>
+                    <div class="generalization-step" id="g_step4">
+                        ↓<br>Sehingga lahir rumus umum (Generalisasi):
+                        <div class="formula-box" style="margin-top:15px;">
+                            Un = a + (n - 1)b
+                        </div>
+                        <p style="font-size:14px; font-weight:normal; margin-top:10px; color:#fff;">
+                            a = Kursi Awal (Baris 1)<br>
+                            b = Beda/Selisih (Pertambahan)<br>
+                            n = Nomor Baris
+                        </p>
+                    </div>
+                </div>
+
+                <div class="generalization-step" id="g_step5" style="margin-top:40px;">
+                    <p style="font-size: 18px; font-style: italic; font-weight:normal; max-width:800px;">
+                        "Matematika bukan sekadar menghafal rumus. Matematika membantu kita menemukan pola sehingga kita dapat memprediksi sesuatu yang belum terjadi atau belum dibuat."
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notification Box -->
+        <div class="msg-box" id="msgBox">Notifikasi</div>
+    </div>
+
+    <script>
+        // State & Config
+        let currentScreen = 0;
+        const totalScreens = 5;
+        let isDarkMode = false;
+        let isAudioEnabled = true;
+        let audioCtx = null;
+        
+        // Target baris statis untuk Stage 2
+        document.getElementById('rand_t1').innerText = 12;
+        document.getElementById('rand_t2').innerText = 22;
+
+        // Audio System (Web Audio API)
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playSound(type) {
+            if (!isAudioEnabled) return;
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            if (type === 'click') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                osc.start();
+                gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.1);
+                osc.stop(audioCtx.currentTime + 0.1);
+            } else if (type === 'success') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                osc.start();
+                gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.2);
+                osc.stop(audioCtx.currentTime + 0.2);
+                
+                setTimeout(() => {
+                    const osc2 = audioCtx.createOscillator();
+                    const gain2 = audioCtx.createGain();
+                    osc2.type = 'triangle';
+                    osc2.frequency.setValueAtTime(659.25, audioCtx.currentTime); // E5
+                    osc2.connect(gain2);
+                    gain2.connect(audioCtx.destination);
+                    gain2.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                    osc2.start();
+                    gain2.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.4);
+                    osc2.stop(audioCtx.currentTime + 0.4);
+                }, 100);
+            } else if (type === 'error') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                osc.start();
+                gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.2);
+                osc.stop(audioCtx.currentTime + 0.2);
+            }
+        }
+
+        function toggleAudio() {
+            isAudioEnabled = !isAudioEnabled;
+            document.getElementById('btnAudio').innerText = isAudioEnabled ? '🔊' : '🔇';
+            showMsg(isAudioEnabled ? "Suara diaktifkan" : "Suara dimatikan");
+            if(isAudioEnabled) initAudio();
+        }
+
+        // Utilities
+        function showMsg(text) {
+            const box = document.getElementById('msgBox');
+            box.innerText = text;
+            box.classList.add('show');
+            setTimeout(() => box.classList.remove('show'), 3000);
+        }
+
+        function toggleTheme() {
+            document.body.classList.toggle('dark');
+            isDarkMode = document.body.classList.contains('dark');
+            playSound('click');
+            updateChart(); // redraw chart with new colors
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    showMsg("Gagal membuka layar penuh: " + err.message);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+            playSound('click');
+        }
+
+        function toggleHint() {
+            playSound('click');
+            const hints = [
+                "Amati gambar dengan teliti.",
+                "Hitung jumlah kursi baris pertama, lalu baris kedua.",
+                "Cari tahu selisih antara baris 1 dan baris 2.",
+                "Gunakan tabel untuk melihat pola angka lebih jelas."
+            ];
+            showMsg("Petunjuk: " + hints[currentScreen] || "Teruslah mengamati pola.");
+        }
+
+        // Navigation
+        function updateProgress() {
+            const progress = (currentScreen / totalScreens) * 100;
+            document.getElementById('progressBar').style.width = `${progress}%`;
+            saveState();
+        }
+
+        function nextScreen() {
+            initAudio(); // Ensure audio is unlocked on first user interaction
+            playSound('click');
+            if (currentScreen < totalScreens) {
+                document.getElementById(`screen-${currentScreen}`).classList.remove('active');
+                currentScreen++;
+                document.getElementById(`screen-${currentScreen}`).classList.add('active');
+                updateProgress();
+                
+                // Specific triggers based on screen
+                if(currentScreen === 1) generateInteractiveRows();
+                if(currentScreen === 2) { updateSimulator(); generateAutoTable(); }
+            }
+        }
+
+        function zoomImg(id, factor) {
+            const img = document.getElementById(id);
+            let currentScale = parseFloat(img.style.transform.replace('scale(', '').replace(')', '')) || 1;
+            currentScale += factor;
+            if(currentScale < 0.5) currentScale = 0.5;
+            if(currentScale > 3) currentScale = 3;
+            img.style.transform = `scale(${currentScale})`;
+            playSound('click');
+        }
+
+        function generateInteractiveRows() {
+            const container = document.getElementById('intRows1');
+            container.innerHTML = '';
+            let seats = 10;
+            for(let i=4; i>=1; i--) {
+                const row = document.createElement('div');
+                row.className = 'row-item';
+                row.style.width = (40 + (i*15)) + '%';
+                row.innerText = `Baris ${i}`;
+                row.onclick = () => {
+                    document.querySelectorAll('.row-item').forEach(r => r.classList.remove('highlighted'));
+                    row.classList.add('highlighted');
+                    playSound('click');
+                };
+                container.appendChild(row);
+            }
+        }
+
+        function checkInput(inputEl, expectedValue) {
+            const val = parseInt(inputEl.value);
+            const statusId = inputEl.id.replace('s1_', 'st_').replace('s3_', 'st_');
+            const statusEl = document.getElementById(statusId);
+            
+            inputEl.classList.remove('input-correct', 'input-error');
+            
+            if (isNaN(val)) {
+                if(statusEl) statusEl.innerHTML = "";
+                return;
+            }
+
+            if (val === expectedValue) {
+                inputEl.classList.add('input-correct');
+                if(statusEl) statusEl.innerHTML = "✔️";
+                playSound('success');
+                checkS1Completion();
+                if(inputEl.id.startsWith('s3_')) checkS3Completion();
+            } else {
+                inputEl.classList.add('input-error');
+                if(statusEl) statusEl.innerHTML = "❌";
+                playSound('error');
+                showMsg("Coba amati kembali jumlah kursi pada setiap baris.");
+            }
+        }
+
+        function checkS1Completion() {
+            const r1 = document.getElementById('s1_r1').classList.contains('input-correct');
+            const r2 = document.getElementById('s1_r2').classList.contains('input-correct');
+            const r3 = document.getElementById('s1_r3').classList.contains('input-correct');
+            const r4 = document.getElementById('s1_r4').classList.contains('input-correct');
+            
+            if (r1 && r2 && r3 && r4) {
+                document.getElementById('q_guide').style.display = 'block';
+            }
+        }
+
+        function checkSelect(selectEl) {
+            if (selectEl.value === 'bertambah') {
+                playSound('success');
+                selectEl.classList.add('input-correct');
+                selectEl.classList.remove('input-error');
+                document.getElementById('q_guide_2').style.display = 'block';
+            } else if (selectEl.value !== "") {
+                playSound('error');
+                selectEl.classList.add('input-error');
+                selectEl.classList.remove('input-correct');
+                showMsg("Coba lihat angkanya, apakah semakin kecil, besar, atau sama?");
+            }
+        }
+
+        function switchTab(idx) {
+            document.querySelectorAll('.tab').forEach((t, i) => {
+                if(i+1 === idx) t.classList.add('active');
+                else t.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-content').forEach((tc, i) => {
+                if(i+1 === idx) tc.classList.add('active');
+                else tc.classList.remove('active');
+            });
+            playSound('click');
+            if(idx === 1) updateChart();
+        }
+
+        function updateSimulator() {
+            const start = parseInt(document.getElementById('sim_start').value);
+            const diff = parseInt(document.getElementById('sim_diff').value);
+            const rows = parseInt(document.getElementById('sim_row').value);
+            
+            document.getElementById('lbl_start').innerText = start;
+            document.getElementById('lbl_diff').innerText = diff;
+            document.getElementById('lbl_row').innerText = rows;
+            
+            const canvas = document.getElementById('sim_canvas');
+            canvas.innerHTML = '<div class="sim-stage">PANGGUNG</div>';
+            
+            let currentSeats = start;
+            for(let r = 1; r <= rows; r++) {
+                const rowDiv = document.createElement('div');
+                // visual cap to prevent overflowing dom elements
+                const drawCount = Math.min(currentSeats, 40); 
+                for(let s = 0; s < drawCount; s++) {
+                    const seat = document.createElement('div');
+                    seat.className = 'sim-seat';
+                    rowDiv.appendChild(seat);
+                }
+                if(currentSeats > 40) {
+                    const dots = document.createElement('span');
+                    dots.innerText = ` ... (+${currentSeats - 40})`;
+                    dots.style.color = "var(--text-muted)";
+                    dots.style.fontSize = "10px";
+                    rowDiv.appendChild(dots);
+                }
+                canvas.appendChild(rowDiv);
+                
+                if (r === rows) {
+                    document.getElementById('sim_total').innerText = currentSeats;
+                }
+                currentSeats += diff;
+            }
+            updateChart(start, diff, rows);
+        }
+
+        function generateAutoTable() {
+            const tb = document.getElementById('autoTable');
+            tb.innerHTML = '<tr><th>Baris ke-</th><th>Banyak Kursi</th><th>Pola Penambahan</th></tr>';
+            const start = parseInt(document.getElementById('sim_start').value);
+            const diff = parseInt(document.getElementById('sim_diff').value);
+            
+            let val = start;
+            for(let i=1; i<=20; i++) {
+                let pola = i === 1 ? start.toString() : `${start} + (${diff} × ${i-1})`;
+                tb.innerHTML += `<tr><td>${i}</td><td><strong>${val}</strong></td><td style="font-size:12px; color:var(--text-muted);">${pola}</td></tr>`;
+                val += diff;
+            }
+            tb.innerHTML += `<tr><td>...</td><td>...</td><td>...</td></tr>`;
+        }
+
+        function updateChart(start=9, diff=2, rows=5) {
+            const cvs = document.getElementById('chartCanvas');
+            if(!cvs) return;
+            const ctx = cvs.getContext('2d');
+            
+            // Adjust for DPI
+            const rect = cvs.parentElement.getBoundingClientRect();
+            cvs.width = rect.width;
+            cvs.height = rect.height;
+            
+            ctx.clearRect(0, 0, cvs.width, cvs.height);
+            
+            const padding = 30;
+            const plotW = cvs.width - padding * 2;
+            const plotH = cvs.height - padding * 2;
+            
+            const maxVal = start + (diff * (rows-1));
+            
+            // Axis
+            ctx.beginPath();
+            ctx.moveTo(padding, padding);
+            ctx.lineTo(padding, cvs.height - padding);
+            ctx.lineTo(cvs.width - padding, cvs.height - padding);
+            ctx.strokeStyle = isDarkMode ? '#6b7280' : '#d1d5db';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Plot Points
+            ctx.beginPath();
+            ctx.strokeStyle = '#3b82f6'; // primary blue
+            ctx.lineWidth = 3;
+            
+            for(let r=1; r<=rows; r++) {
+                const val = start + (diff * (r-1));
+                
+                const x = padding + ((r-1) / Math.max(1, (rows-1))) * plotW;
+                const y = (cvs.height - padding) - (val / maxVal) * plotH;
+                
+                if(r===1) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+                
+                // Draw dot
+                ctx.fillStyle = '#f97316'; // orange
+                ctx.fillRect(x-4, y-4, 8, 8);
+            }
+            ctx.stroke();
+        }
+
+        function checkS3Completion() {
+            const r1 = document.getElementById('s3_r1').classList.contains('input-correct');
+            const r2 = document.getElementById('s3_r2').classList.contains('input-correct');
+            const r3 = document.getElementById('s3_r3').classList.contains('input-correct');
+            if(r1 && r2 && r3) {
+                document.getElementById('s3_questions').style.display = 'block';
+            }
+        }
+
+        function showNextQ(id) {
+            document.getElementById(id).style.display = 'block';
+            playSound('click');
+        }
+
+        function generateMyCard() {
+            const grid = document.getElementById('galleryGrid');
+            const aturan = document.getElementById('s2_aturan').value || "Mencari pola pertambahan tetap.";
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.style.border = '2px solid var(--success-green)';
+            card.innerHTML = `
+                <h4 style="color:var(--success-green);">Kelompok Kamu (Aturan)</h4>
+                <p style="font-size:12px; color:var(--text-muted);">Strategi: Membuat Aturan</p>
+                <p style="font-size:14px; margin:10px 0;">"${aturan}"</p>
+                <div class="card-actions">
+                    <span style="font-size:12px; color:var(--success-green); padding:5px;">Dibagikan ke kelas ✔️</span>
+                </div>
+            `;
+            grid.insertBefore(card, grid.firstChild);
+        }
+
+        function vote(btn) {
+            const span = btn.querySelector('.vc');
+            let count = parseInt(span.innerText);
+            span.innerText = count + 1;
+            btn.style.background = 'var(--primary-blue)';
+            btn.style.color = 'white';
+            playSound('success');
+            btn.disabled = true;
+        }
+
+        function startGeneralization() {
+            const area = document.getElementById('generalisasi_area');
+            const refleksi = document.getElementById('refleksi_area');
+            
+            refleksi.style.display = 'none';
+            area.style.display = 'flex';
+            
+            // Sequences of showing the "Aha!" moment
+            const delays = [500, 2000, 4000, 6500, 9000];
+            
+            delays.forEach((delay, index) => {
+                setTimeout(() => {
+                    const step = document.getElementById(`g_step${index+1}`);
+                    if(step) {
+                        step.classList.add('visible');
+                        playSound(index === 2 || index === 3 ? 'success' : 'click');
+                    }
+                }, delay);
+            });
+            
+            // Mark complete
+            document.getElementById('progressBar').style.width = `100%`;
+            localStorage.setItem('polaKursi_completed', 'true');
+        }
+
+        // LocalStorage and Reset
+        function saveState() {
+            const data = {
+                screen: currentScreen,
+                s2_aturan: document.getElementById('s2_aturan').value
+            };
+            localStorage.setItem('polaKursi_state', JSON.stringify(data));
+        }
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem('polaKursi_state');
+                if (saved) {
+                    const data = JSON.parse(saved);
+                    // Fast forward based on saved state (simplified for this UI)
+                    if(data.s2_aturan) document.getElementById('s2_aturan').value = data.s2_aturan;
+                }
+            } catch(e) { console.error("Error loading state", e); }
+        }
+
+        function resetApp() {
+            if(confirm("Apakah Anda yakin ingin memulai dari awal? Semua jawaban akan dihapus.")) {
+                localStorage.removeItem('polaKursi_state');
+                localStorage.removeItem('polaKursi_completed');
+                location.reload();
+            }
+        }
+
+        // Init window
+        window.addEventListener('resize', () => {
+            if(currentScreen === 2 && document.getElementById('tab-1').classList.contains('active')) {
+                updateChart();
+            }
+        });
+        
+        window.onload = () => {
+            loadState();
+        };
+
+    </script>
+</body>
+</html>
